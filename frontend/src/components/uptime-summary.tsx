@@ -9,9 +9,12 @@ type Check = Pick<UptimeRecord, "domain" | "status" | "checked_at">;
 export function UptimeSummary() {
   const { language, t } = useAppLanguage();
   const [checks, setChecks] = useState<Check[]>([]);
+  const [loadError, setLoadError] = useState(false);
   useEffect(() => {
     let cancelled = false;
-    void loadUptimeRecords().then((items) => { if (!cancelled) setChecks(items); });
+    void loadUptimeRecords()
+      .then((items) => { if (!cancelled) setChecks(items); })
+      .catch(() => { if (!cancelled) setLoadError(true); });
     return () => { cancelled = true; };
   }, []);
   const latest = new Map<string, Check>();
@@ -19,7 +22,7 @@ export function UptimeSummary() {
   const up = [...latest.values()].filter((check) => check.status === "up").length;
   const newest = checks[0];
   const metrics: { label: string; value: string; detail: string; color: string; href?: string }[] = [
-    { label: t("Sites checked"), value: String(latest.size), detail: t("Unique sites with a recorded uptime result"), color: "mint" },
+    { label: t("Sites checked"), value: String(latest.size), detail: loadError ? t("Could not load check history.") : t("Unique sites with a recorded uptime result"), color: "mint" },
     { label: t("Latest results"), value: latest.size ? `${up} / ${latest.size} ${t("up")}` : t("No checks yet"), detail: t("Most recent saved result for each site"), color: "blue" },
     { label: t("Security checks"), value: t("Open checks"), detail: t("Review website security headers"), color: "violet", href: "/security" },
     { label: t("Last check"), value: newest ? new Date(newest.checked_at).toLocaleString(language === "bn" ? "bn-BD" : "en-US") : "--", detail: t("Most recent recorded uptime check"), color: "amber" },

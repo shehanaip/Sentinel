@@ -23,8 +23,14 @@ class UptimeHistoryView(APIView):
             limit = min(max(int(request.query_params.get("limit", "20")), 1), 100)
         except ValueError:
             limit = 20
-        website_ids = list(Website.objects.filter(owner=request.user).values_list("id", flat=True))
-        checks = UptimeCheck.objects.filter(website_id__in=website_ids).order_by("-checked_at")[:limit]
+        website_id = request.query_params.get("website_id")
+        if website_id:
+            website = get_object_or_404(Website, pk=website_id, owner=request.user)
+            checks = UptimeCheck.objects.filter(website=website)
+        else:
+            website_ids = list(Website.objects.filter(owner=request.user).values_list("id", flat=True))
+            checks = UptimeCheck.objects.filter(website_id__in=website_ids)
+        checks = checks.order_by("-checked_at")[:limit]
         return Response(UptimeCheckSerializer(checks, many=True).data)
 
 

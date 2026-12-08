@@ -422,12 +422,15 @@ a { color: inherit; }
 :root[data-theme="dark"] .seo-writer, :root[data-theme="dark"] .seo-snippet-result, :root[data-theme="dark"] .public-emails { border-color: var(--page-line); background: var(--page-surface); }
 @media (max-width: 560px) { .seo-writer { padding: 14px; }.seo-snippet-result { flex-direction: column; }.security-site-actions { width: 100%; justify-content: stretch; }.security-site-actions button { flex: 1 1 auto; } }
 .period-select-wrap { position: relative; display: inline-flex; min-width: 132px; align-items: center; }
+.activity-filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.activity-site-select-wrap { min-width: 170px; max-width: 230px; }
 .period-select { width: 100%; min-height: 32px; appearance: none; padding: 0 30px 0 11px; border: 1px solid var(--page-line); border-radius: 8px; color: var(--page-ink); background: var(--page-surface); font: inherit; font-size: 9px; font-weight: 650; cursor: pointer; }
 .period-select:hover { border-color: var(--accent); }
 .period-select:focus-visible { border-color: var(--accent); outline: 2px solid color-mix(in srgb, var(--accent) 28%, transparent); outline-offset: 1px; }
 .period-select-icon { position: absolute; right: 9px; width: 14px; height: 14px; fill: none; stroke: var(--page-muted); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; transition: transform .2s ease, color .2s ease; }
 .period-select:focus + .period-select-icon { color: var(--accent-strong); transform: rotate(180deg); }
 :root[data-theme="dark"] .period-select { border-color: var(--page-line); color: var(--page-ink); background: var(--page-surface); }
+@media (max-width: 700px) { .activity-panel .section-heading { flex-wrap: wrap; }.activity-filters { width: 100%; justify-content: flex-start; }.activity-site-select-wrap { flex: 1; min-width: 0; } }
 .backlink-tool { margin: 18px 0 28px; padding: 18px; }
 .backlink-tool .seo-writer-heading h2 { margin-top: 4px; }
 .backlink-tool .seo-writer-fields > .seo-writer-note { margin: -4px 0 0; }
