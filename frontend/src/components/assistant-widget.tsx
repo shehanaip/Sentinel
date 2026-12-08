@@ -289,6 +289,12 @@ export function AssistantProvider({
         <header className="assistant-panel-header">
           <div><strong>{t("Sentinel AI")}</strong><span>{t(section)}</span></div>
           <div className="assistant-panel-actions">
+            <button type="button" className="assistant-close" aria-label={t("Close assistant")} onClick={closeAssistant}>×</button>
+          </div>
+        </header>
+        <div className="assistant-voice-controls">
+          <span className="assistant-voice-controls-label">{t("Voice controls")}</span>
+          <div className={`assistant-voice-controls-buttons ${voiceMode ? "voice-mode-active" : ""}`}>
             {!voiceMode && <button type="button" className={`assistant-voice-toggle ${voiceReplies ? "active" : ""}`} onClick={() => {
               setVoiceReplies((enabled) => {
                 if (enabled && "speechSynthesis" in window) {
@@ -301,9 +307,8 @@ export function AssistantProvider({
             <button type="button" className={`assistant-voice-mode-toggle ${voiceMode ? "active" : ""}`} onClick={voiceMode ? stopVoiceMode : startVoiceMode} aria-pressed={voiceMode} disabled={busy && !voiceMode}>
               {t(voiceMode ? "Stop voice mode" : "Start voice mode")}
             </button>
-            <button type="button" className="assistant-close" aria-label={t("Close assistant")} onClick={closeAssistant}>×</button>
           </div>
-        </header>
+        </div>
         {voiceMode && <div className="assistant-voice-status" role="status">
           {t(listening ? "Listening for your reply..." : speaking ? "Speaking..." : busy ? "Thinking..." : "Voice mode is active")}
         </div>}
