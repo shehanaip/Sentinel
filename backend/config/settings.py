@@ -124,4 +124,4 @@ EMAIL_TIMEOUT = 10
 
 REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {"registration": "5/hour", "email_verification": "20/hour", "login": "5/hour", "website_create": "30/hour", "website_verification": "20/hour", "uptime_check": "20/hour", "seo_audit": "5/hour", "security_audit": "5/hour", "backlink_check": "5/hour", "marketing_contacts": "60/hour", "marketing_import": "5/hour", "marketing_campaign": "2/hour", "marketing_public_action": "60/hour", "email_lookup": "20/hour", "email_lookup_confirmation": "5/hour", "email_share_create": "10/hour", "email_share_public": "10/hour"}
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
-GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile").strip()
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b").strip()

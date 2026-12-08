@@ -59,7 +59,7 @@ When the owner's security email preference is enabled, a completed audit sends o
 
 - `POST /api/assistant/chat/` requires an authenticated session and CSRF token. It accepts up to ten recent user/assistant messages, the current section, an optional bounded summary of visible findings, and the preferred response language.
 - Requests are limited to 20 per hour per user. Message and context lengths are bounded; the assistant does not persist conversations.
-- The backend sends the prompt to Groq using the server-only `GROQ_API_KEY` and configurable `GROQ_MODEL`. The key must never be exposed through a frontend `VITE_` or `NEXT_PUBLIC_` variable. If no key is configured or Groq is unavailable, the endpoint returns a clear service error.
+- The backend sends the prompt to Groq using the server-only `GROQ_API_KEY` and configurable `GROQ_MODEL` (defaults to `openai/gpt-oss-20b`). The key must never be exposed through a frontend `VITE_` or `NEXT_PUBLIC_` variable. If no key is configured or Groq is unavailable, the endpoint returns a clear service error.
 - SEO and security screens may include the current user's visible audit summaries as context. The assistant is informational: SEO suggestions are not ranking guarantees, and security guidance is defensive and does not replace an authorized security assessment.
 - Optional voice input uses the browser's speech-recognition support, and spoken replies use browser speech synthesis when enabled. The browser may not support speech recognition; text chat remains available. Voice recognition is activated only by the user's microphone button.
 
