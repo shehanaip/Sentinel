@@ -80,7 +80,7 @@ class AssistantServiceTests(SimpleTestCase):
             "https://api.groq.com",
             403,
             "forbidden",
-            {"Content-Type": "text/html"},
+            {"Content-Type": "text/plain; charset=UTF-8"},
             BytesIO(b"Request blocked for test-key; contact support"),
         )
         with patch("apps.assistant.services.urlopen", side_effect=error):
@@ -91,10 +91,9 @@ class AssistantServiceTests(SimpleTestCase):
                         section="Overview",
                     )
 
-        self.assertIn("content-type=text/html", captured.output[0])
-        self.assertIn("'body_format': 'non_json'", captured.output[0])
+        self.assertIn("content-type=text/plain; charset=UTF-8", captured.output[0])
+        self.assertIn("'body_preview': 'Request blocked for [redacted]; contact support'", captured.output[0])
         self.assertNotIn("test-key", captured.output[0])
-        self.assertNotIn("Request blocked for", captured.output[0])
 
 
 class AssistantChatViewTests(SimpleTestCase):

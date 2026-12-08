@@ -58,6 +58,14 @@ def _sanitize_provider_detail(value, api_key):
     return re.sub(r"\s+", " ", value).strip()[:300]
 
 
+def _provider_body_metadata(body, api_key, content_type):
+    details = {"body_format": "non_json", "body_bytes": len(body)}
+    if content_type.lower().startswith("text/plain") and len(body) <= 128:
+        preview = body.decode("utf-8", errors="replace")
+        details["body_preview"] = _sanitize_provider_detail(preview, api_key)
+    return details
+
+
 class AssistantUnavailable(Exception):
     pass
 
@@ -100,13 +108,15 @@ def complete_chat(*, messages, section, context="", language="en"):
         with urlopen(request, timeout=20) as response:
             body = response.read(MAX_PROVIDER_RESPONSE_BYTES + 1)
     except HTTPError as exc:
+        content_type = exc.headers.get("Content-Type", "unknown") if exc.headers else "unknown"
         try:
             provider_body = exc.read(4096)
             details = _provider_error_details(provider_body, api_key)
+            if details.get("body_format") == "non_json":
+                details = _provider_body_metadata(provider_body, api_key, content_type)
         except OSError:
             provider_body = b""
             details = {}
-        content_type = exc.headers.get("Content-Type", "unknown") if exc.headers else "unknown"
         logger.warning(
             "Groq assistant returned HTTP %s (content-type=%s, provider error: %s).",
             exc.code,
