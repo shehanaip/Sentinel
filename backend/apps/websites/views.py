@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 
 from .models import Website
 from .serializers import WebsiteCreateSerializer, WebsiteSerializer, WebsiteUpdateSerializer
-from .services import create_website, verify_website_ownership
+from .services import create_website, verification_record_name, verify_website_ownership
 
 
 class WebsiteCreateThrottle(UserRateThrottle):
@@ -71,6 +71,14 @@ class VerifyWebsiteView(APIView):
         if verified:
             return Response(WebsiteSerializer(website).data)
         return Response(
-            {"verification_status": "pending", "detail": "The DNS TXT record was not found yet. DNS changes can take a few minutes to propagate."},
+            {
+                "verification_status": "pending",
+                "detail": (
+                    f"No matching TXT value was found at "
+                    f"{verification_record_name(website.domain)}. "
+                    "Check that the host and TXT value match exactly. "
+                    "DNS changes may take a few minutes to propagate."
+                ),
+            },
             status=status.HTTP_200_OK,
         )

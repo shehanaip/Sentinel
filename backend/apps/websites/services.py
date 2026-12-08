@@ -55,12 +55,16 @@ def create_website(*, owner, domain, display_name=""):
         raise ValueError("You already added this domain to your workspace.") from None
 
 
+def verification_record_name(domain):
+    return f"_sentinel-verification.{domain}"
+
+
 def verification_record(website):
     if website.verification_status != Website.VerificationStatus.PENDING or not website.verification_token:
         return None
     return {
         "type": "TXT",
-        "name": f"_sentinel-verification.{website.domain}",
+        "name": verification_record_name(website.domain),
         "value": f"{TXT_PREFIX}{website.verification_token}",
     }
 
@@ -69,9 +73,9 @@ def _has_verification_txt(website):
     resolver = dns.resolver.Resolver(configure=True)
     resolver.timeout = 2
     resolver.lifetime = 4
-    record_name = f"_sentinel-verification.{website.domain}"
+    record_name = f"{verification_record_name(website.domain)}."
     try:
-        answers = resolver.resolve(record_name, "TXT", lifetime=4)
+        answers = resolver.resolve(record_name, "TXT", lifetime=4, search=False)
     except dns.exception.DNSException:
         return False
     expected = f"{TXT_PREFIX}{website.verification_token}"
