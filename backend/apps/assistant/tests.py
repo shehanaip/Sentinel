@@ -47,6 +47,31 @@ class AssistantServiceTests(SimpleTestCase):
 
         self.assertNotIn("secret response", str(raised.exception))
 
+    @override_settings(GROQ_API_KEY="test-key")
+    def test_provider_http_error_logs_safe_details_and_redacts_key(self):
+        from urllib.error import HTTPError
+
+        error_body = json.dumps({
+            "error": {
+                "type": "permission_error",
+                "code": "model_access_denied",
+                "message": "Access denied for key test-key",
+            },
+        }).encode()
+        error = HTTPError("https://api.groq.com", 403, "forbidden", {}, BytesIO(error_body))
+        with patch("apps.assistant.services.urlopen", side_effect=error):
+            with self.assertLogs("apps.assistant.services", level="WARNING") as captured:
+                with self.assertRaises(AssistantProviderError):
+                    complete_chat(
+                        messages=[{"role": "user", "content": "Help"}],
+                        section="Overview",
+                    )
+
+        self.assertIn("permission_error", captured.output[0])
+        self.assertIn("model_access_denied", captured.output[0])
+        self.assertIn("[redacted]", captured.output[0])
+        self.assertNotIn("test-key", captured.output[0])
+
 
 class AssistantChatViewTests(SimpleTestCase):
     def test_requires_authentication(self):

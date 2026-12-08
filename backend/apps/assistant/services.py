@@ -66,7 +66,20 @@ def complete_chat(*, messages, section, context="", language="en"):
         with urlopen(request, timeout=20) as response:
             body = response.read(MAX_PROVIDER_RESPONSE_BYTES + 1)
     except HTTPError as exc:
-        logger.warning("Groq assistant returned HTTP %s.", exc.code)
+        try:
+            provider_body = json.loads(exc.read(4096))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            provider_body = None
+
+        provider_error = provider_body.get("error") if isinstance(provider_body, dict) else None
+        details = {}
+        if isinstance(provider_error, dict):
+            for field in ("type", "code", "message"):
+                value = provider_error.get(field)
+                if isinstance(value, str):
+                    details[field] = value.replace(api_key, "[redacted]").replace("\r", " ").replace("\n", " ")[:300]
+
+        logger.warning("Groq assistant returned HTTP %s (provider error: %s).", exc.code, details or "details unavailable")
         raise AssistantProviderError("The AI provider could not complete the request.") from None
     except (URLError, TimeoutError, OSError) as exc:
         logger.warning("Groq assistant request failed (%s).", type(exc).__name__)
