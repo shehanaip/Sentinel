@@ -36,25 +36,42 @@ class WebsiteVerificationDnsTests(SimpleTestCase):
             verification_token="token-value",
         )
 
-    def test_record_and_lookup_use_the_same_www_hostname(self):
-        record = verification_record(self.website)
+    def test_record_and_lookup_use_each_sites_domain(self):
+        domains = [
+            "example.com",
+            "shop.example.co.uk",
+            "www.landsaleproperty.com",
+            "another-site.org",
+        ]
 
-        self.assertEqual(record["name"], "_sentinel-verification.www.landsaleproperty.com")
+        for domain in domains:
+            with self.subTest(domain=domain):
+                website = SimpleNamespace(
+                    domain=domain,
+                    verification_status=Website.VerificationStatus.PENDING,
+                    verification_token=f"token-for-{domain}",
+                )
+                record = verification_record(website)
+                expected_name = f"_sentinel-verification.{domain}"
 
-        with patch("apps.websites.services.dns.resolver.Resolver") as resolver_factory:
-            resolver = resolver_factory.return_value
-            resolver.resolve.return_value = [
-                SimpleNamespace(strings=(b"sentinel-verification=", b"token-value"))
-            ]
+                self.assertEqual(record["name"], expected_name)
 
-            self.assertTrue(_has_verification_txt(self.website))
+                with patch("apps.websites.services.dns.resolver.Resolver") as resolver_factory:
+                    resolver = resolver_factory.return_value
+                    resolver.resolve.return_value = [
+                        SimpleNamespace(
+                            strings=(f"sentinel-verification={website.verification_token}".encode(),)
+                        )
+                    ]
 
-        resolver.resolve.assert_called_once_with(
-            "_sentinel-verification.www.landsaleproperty.com.",
-            "TXT",
-            lifetime=4,
-            search=False,
-        )
+                    self.assertTrue(_has_verification_txt(website))
+
+                resolver.resolve.assert_called_once_with(
+                    f"{expected_name}.",
+                    "TXT",
+                    lifetime=4,
+                    search=False,
+                )
 
     def test_different_txt_value_does_not_verify_website(self):
         with patch("apps.websites.services.dns.resolver.Resolver") as resolver_factory:

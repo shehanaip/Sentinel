@@ -9,12 +9,8 @@ import { useAppLanguage } from "@/components/session-provider";
 
 type Site = { id: string; domain: string; display_name: string; verification_status: "pending" | "verified"; verification_record?: { name: string; type: string; value: string } | null; };
 
-function getProviderHostHint(domain: string, recordName: string) {
-  const normalizedDomain = domain.toLowerCase();
-  if (!normalizedDomain.startsWith("www.")) return null;
-
-  const zone = normalizedDomain.slice("www.".length);
-  const zoneSuffix = `.${zone}`;
+function getHostForWebsiteZone(domain: string, recordName: string) {
+  const zoneSuffix = `.${domain.toLowerCase()}`;
   if (!recordName.toLowerCase().endsWith(zoneSuffix)) return null;
 
   return recordName.slice(0, -zoneSuffix.length);
@@ -108,8 +104,8 @@ export default function WebsitesPage() {
         <div className="site-list">
           {sites.map((site) => {
             const record = site.verification_record;
-            const providerHostHint = record
-              ? getProviderHostHint(site.domain, record.name)
+            const suggestedHost = record
+              ? getHostForWebsiteZone(site.domain, record.name)
               : null;
 
             return (
@@ -128,16 +124,18 @@ export default function WebsitesPage() {
                     <div>
                       <strong>{t("Add this DNS record")}</strong>
                       <p>{t("At your DNS provider, create a TXT record with this name and value:")}</p>
-                      {providerHostHint && (
-                        <p>
-                          {t("If your DNS provider appends the zone automatically, enter this host:")}{" "}
-                          <code>{providerHostHint}</code>. {t("The full DNS name must resolve as:")}{" "}
-                          <code>{record.name}</code>.
-                        </p>
-                      )}
+                      <p>
+                        {t("Use the shorter host only if your DNS zone matches the website domain. If your zone is different, use the portion of the full name before that zone. The final DNS name must match below.")}
+                      </p>
                     </div>
                     <dl>
                       <div><dt>{t("Type")}</dt><dd>{record.type}</dd></div>
+                      {suggestedHost && (
+                        <div>
+                          <dt>{t("Host if the zone matches the website domain")}</dt>
+                          <dd>{suggestedHost}</dd>
+                        </div>
+                      )}
                       <div><dt>{t("Full DNS name")}</dt><dd>{record.name}</dd></div>
                       <div><dt>{t("Value")}</dt><dd>{record.value}</dd></div>
                     </dl>
