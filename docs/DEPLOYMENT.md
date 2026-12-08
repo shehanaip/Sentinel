@@ -6,14 +6,15 @@ The root `render.yaml` defines two free Render web services:
 - `sentinel-web`: Next.js frontend, configured to call the API.
 
 The Blueprint does not create a database or configure email delivery. The
-backend uses MongoDB Atlas, and the `MONGODB_URI` is entered as a secret when
-you create the Blueprint.
+backend uses MongoDB Atlas, and the `MONGODB_URI` and `GROQ_API_KEY` are entered
+as secrets when you create the Blueprint.
 
 ## Before deploying
 
 1. Make sure the repository and `render.yaml` are pushed to GitHub.
 2. In MongoDB Atlas, create a database user and database named `sentinel`.
-   Copy the application connection URI. Keep the credential private.
+   Copy the application connection URI. Keep the credential private. Create a
+   Groq API key and keep it private as well.
 3. Configure Atlas Network Access for the Render service's outbound IP ranges
    if your Atlas project restricts connections by IP. Do not make the database
    publicly accessible as a workaround.
@@ -23,14 +24,20 @@ you create the Blueprint.
 1. In the Render Dashboard, choose **New → Blueprint** and connect the
    `shehanaip/Sentinel` repository on the `main` branch.
 2. Confirm the two services and their free plans. When prompted, enter the
-   Atlas connection string for `MONGODB_URI`. Render generates
-   `DJANGO_SECRET_KEY`; do not replace it with a committed value.
+   Atlas connection string for `MONGODB_URI` and the Groq key for `GROQ_API_KEY`
+   on the `sentinel-api` service. Keep the key on the API service, not the
+   frontend. Render generates `DJANGO_SECRET_KEY`; do not replace it with a
+   committed value.
 3. Apply the Blueprint and wait for both deploys to finish.
 4. Open `https://sentinel-api.onrender.com/api/health/`. It should return
    `{"status":"ok","database":"ok"}`. The health check requires Atlas to be
    reachable.
 5. Open `https://sentinel-web.onrender.com` and verify the frontend can reach
    the API.
+
+The API uses `openai/gpt-oss-20b` as its default `GROQ_MODEL`; the Blueprint
+sets it explicitly. If a key is added or rotated later, update `GROQ_API_KEY`
+in the `sentinel-api` service's Environment settings and redeploy that service.
 
 The Blueprint sets the API's allowed host and frontend origin to match those
 service URLs. If Render assigns different URLs (for example, because a service
