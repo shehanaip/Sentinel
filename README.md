@@ -37,6 +37,8 @@ npm.cmd run dev
 
 Open `http://localhost:3000`. The page shows whether the frontend can reach the API and Atlas.
 
+The web app includes a favicon and PWA install metadata. On a production HTTPS deployment, use **Install app** or Chrome's install option to add Sentinel to desktop or Android. iPhone and iPad users can use the browser's **Add to Home Screen** option when available. This installs the website as a web app; it does not generate an APK.
+
 You can stop each server with **Ctrl+C**. For later runs, use one backend terminal for `python manage.py runserver`, a second backend terminal for `python manage.py run_monitoring`, and a frontend terminal for `npm.cmd run dev`.
 
 The current foundation includes session authentication, verified website setup, HTTPS uptime checks with history, and on-demand homepage SEO audits. Apply migrations from `backend` with `python manage.py migrate`. Run `python manage.py run_monitoring` in a separate backend terminal for five-minute uptime checks. SEO audits check title, description, H1, viewport, canonical, and noindex metadata; they do not change site content or predict rankings.
