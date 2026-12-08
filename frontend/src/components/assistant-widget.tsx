@@ -20,6 +20,7 @@ interface BrowserSpeechRecognition {
   onend: (() => void) | null;
   start: () => void;
   stop: () => void;
+  abort?: () => void;
 }
 
 type SpeechWindow = Window & {
@@ -69,11 +70,23 @@ export function AssistantProvider({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [voiceReplies, setVoiceReplies] = useState(false);
+  const [voiceMode, setVoiceMode] = useState(false);
   const [listening, setListening] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+  const voiceModeRef = useRef(false);
+  const busyRef = useRef(false);
+  const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => () => {
-    recognitionRef.current?.stop();
+    voiceModeRef.current = false;
+    if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
+    const recognition = recognitionRef.current;
+    if (recognition) {
+      recognition.onresult = null;
+      if (recognition.abort) recognition.abort();
+      else recognition.stop();
+    }
     if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
   }, []);
 
@@ -83,15 +96,27 @@ export function AssistantProvider({
     setError("");
   }
 
+  function scheduleVoiceListening(delay = 500) {
+    if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
+    restartTimerRef.current = setTimeout(() => {
+      restartTimerRef.current = null;
+      if (!voiceModeRef.current || busyRef.current || recognitionRef.current) return;
+      if ("speechSynthesis" in window && window.speechSynthesis.speaking) return;
+      startListening();
+    }, delay);
+  }
+
   async function sendContent(value: string) {
     const content = value.trim();
-    if (!content || busy) return;
+    if (!content || busyRef.current) return;
 
     const nextMessages = [...messages, { role: "user" as const, content }];
     setMessages(nextMessages.slice(-20));
     setDraft("");
     setError("");
+    busyRef.current = true;
     setBusy(true);
+    let willSpeak = false;
 
     try {
       const response = await apiFetch("/api/assistant/chat/", {
@@ -113,16 +138,28 @@ export function AssistantProvider({
       }
       const assistantMessage: ChatMessage = { role: "assistant", content: payload.reply };
       setMessages([...nextMessages, assistantMessage].slice(-20));
-      if (voiceReplies && "speechSynthesis" in window) {
+      if ((voiceReplies || voiceModeRef.current) && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
         const utterance = new SpeechSynthesisUtterance(payload.reply);
         utterance.lang = language === "bn" ? "bn-BD" : "en-US";
+        utterance.onstart = () => setSpeaking(true);
+        utterance.onend = () => {
+          setSpeaking(false);
+          if (voiceModeRef.current) scheduleVoiceListening();
+        };
+        utterance.onerror = () => {
+          setSpeaking(false);
+          if (voiceModeRef.current) scheduleVoiceListening();
+        };
         window.speechSynthesis.speak(utterance);
+        willSpeak = true;
       }
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : t("The assistant could not answer right now."));
     } finally {
+      busyRef.current = false;
       setBusy(false);
+      if (voiceModeRef.current && !willSpeak) scheduleVoiceListening();
     }
   }
 
@@ -133,10 +170,12 @@ export function AssistantProvider({
 
   function startListening() {
     setError("");
+    if (recognitionRef.current) return;
     const browserWindow = window as SpeechWindow;
     const SpeechRecognition = browserWindow.SpeechRecognition || browserWindow.webkitSpeechRecognition;
     if (!SpeechRecognition) {
       setError(t("Voice input isn't supported in this browser. You can still type."));
+      if (voiceModeRef.current) stopVoiceMode();
       return;
     }
 
@@ -150,38 +189,95 @@ export function AssistantProvider({
         .map((result) => result[0]?.transcript || "")
         .join(" ")
         .trim();
-      if (transcript) void sendContent(transcript);
+      if (transcript) {
+        setListening(false);
+        recognition.stop();
+        void sendContent(transcript);
+      }
     };
     recognition.onerror = (event) => {
-      setListening(false);
-      setError(event.error === "not-allowed"
-        ? t("Microphone access was denied. Allow microphone access or type your question.")
-        : t("Could not recognize speech. Try again or type your question."));
+      if (recognitionRef.current === recognition) {
+        recognitionRef.current = null;
+        setListening(false);
+      }
+      if (event.error === "aborted") return;
+      if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+        stopVoiceMode();
+        setError(t("Microphone access was denied. Allow microphone access or type your question."));
+      } else if (event.error === "no-speech" && voiceModeRef.current) {
+        setError("");
+      } else {
+        if (voiceModeRef.current) stopVoiceMode();
+        setError(t("Could not recognize speech. Try again or type your question."));
+      }
     };
     recognition.onend = () => {
-      recognitionRef.current = null;
-      setListening(false);
+      if (recognitionRef.current === recognition) {
+        recognitionRef.current = null;
+        setListening(false);
+      }
+      if (voiceModeRef.current && !busyRef.current) scheduleVoiceListening();
     };
     recognitionRef.current = recognition;
     setListening(true);
     try {
       recognition.start();
     } catch {
-      recognitionRef.current = null;
-      setListening(false);
+      if (recognitionRef.current === recognition) {
+        recognitionRef.current = null;
+        setListening(false);
+      }
+      if (voiceModeRef.current) stopVoiceMode();
       setError(t("Could not start voice input. Try again or type your question."));
     }
   }
 
+  function startVoiceMode() {
+    setError("");
+    const browserWindow = window as SpeechWindow;
+    const SpeechRecognition = browserWindow.SpeechRecognition || browserWindow.webkitSpeechRecognition;
+    if (!SpeechRecognition || !("speechSynthesis" in window)) {
+      setError(t("Voice mode isn't supported in this browser. You can still chat by text."));
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    setSpeaking(false);
+    voiceModeRef.current = true;
+    setVoiceMode(true);
+    setOpen(true);
+    startListening();
+  }
+
+  function stopVoiceMode() {
+    voiceModeRef.current = false;
+    setVoiceMode(false);
+    if (restartTimerRef.current) {
+      clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
+    stopListening();
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    setSpeaking(false);
+  }
+
   function stopListening() {
-    recognitionRef.current?.stop();
+    if (restartTimerRef.current) {
+      clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
+    const recognition = recognitionRef.current;
+    if (recognition) {
+      recognition.onresult = null;
+      if (recognition.abort) recognition.abort();
+      else recognition.stop();
+    }
     recognitionRef.current = null;
     setListening(false);
   }
 
   function closeAssistant() {
-    stopListening();
-    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    stopVoiceMode();
     setOpen(false);
   }
 
@@ -193,15 +289,24 @@ export function AssistantProvider({
         <header className="assistant-panel-header">
           <div><strong>{t("Sentinel AI")}</strong><span>{t(section)}</span></div>
           <div className="assistant-panel-actions">
-            <button type="button" className={`assistant-voice-toggle ${voiceReplies ? "active" : ""}`} onClick={() => {
+            {!voiceMode && <button type="button" className={`assistant-voice-toggle ${voiceReplies ? "active" : ""}`} onClick={() => {
               setVoiceReplies((enabled) => {
-                if (enabled && "speechSynthesis" in window) window.speechSynthesis.cancel();
+                if (enabled && "speechSynthesis" in window) {
+                  window.speechSynthesis.cancel();
+                  setSpeaking(false);
+                }
                 return !enabled;
               });
-            }} aria-pressed={voiceReplies}>{t(voiceReplies ? "Voice replies on" : "Voice replies off")}</button>
+            }} aria-pressed={voiceReplies}>{t(voiceReplies ? "Voice replies on" : "Voice replies off")}</button>}
+            <button type="button" className={`assistant-voice-mode-toggle ${voiceMode ? "active" : ""}`} onClick={voiceMode ? stopVoiceMode : startVoiceMode} aria-pressed={voiceMode} disabled={busy && !voiceMode}>
+              {t(voiceMode ? "Stop voice mode" : "Start voice mode")}
+            </button>
             <button type="button" className="assistant-close" aria-label={t("Close assistant")} onClick={closeAssistant}>×</button>
           </div>
         </header>
+        {voiceMode && <div className="assistant-voice-status" role="status">
+          {t(listening ? "Listening for your reply..." : speaking ? "Speaking..." : busy ? "Thinking..." : "Voice mode is active")}
+        </div>}
         <div className="assistant-messages" aria-live="polite">
           {messages.length === 0 && <div className="assistant-welcome">
             <p>{t("Ask a question about this section. I can explain findings and suggest practical next steps.")}</p>
@@ -219,16 +324,16 @@ export function AssistantProvider({
               event.currentTarget.form?.requestSubmit();
             }
           }} />
-          <button type="button" className={`assistant-mic-button ${listening ? "listening" : ""}`} onClick={listening ? stopListening : startListening} disabled={busy} aria-label={t(listening ? "Stop listening" : "Speak your question")} title={t(listening ? "Stop listening" : "Speak your question")}>
+          {!voiceMode && <button type="button" className={`assistant-mic-button ${listening ? "listening" : ""}`} onClick={listening ? stopListening : startListening} disabled={busy} aria-label={t(listening ? "Stop listening" : "Speak your question")} title={t(listening ? "Stop listening" : "Speak your question")}>
             {listening ? <span aria-hidden="true">■</span> : <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8"/></svg>}
-          </button>
+          </button>}
           <button type="submit" disabled={busy || !draft.trim()} aria-label={t("Send message")}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-5 16-3-7-8-1Z"/><path d="m12 13 4-4"/></svg>
           </button>
         </form>
-        <p className="assistant-disclaimer">{t("Voice input uses your browser's speech recognition. Prompts and audit summaries are sent to Groq. Sentinel does not save chats. Avoid sharing secrets; AI can make mistakes.")}</p>
+        <p className="assistant-disclaimer">{t("Voice input uses your browser's speech recognition and may be processed by its provider. Prompts and audit summaries are sent to Groq. Sentinel does not save chats. Avoid sharing secrets; AI can make mistakes.")}</p>
       </section>}
-      <button type="button" className={`assistant-launcher ${open ? "active" : ""}`} onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-label={t(open ? "Close Sentinel AI" : "Open Sentinel AI")}>
+      <button type="button" className={`assistant-launcher ${open ? "active" : ""}`} onClick={open ? closeAssistant : () => setOpen(true)} aria-expanded={open} aria-label={t(open ? "Close Sentinel AI" : "Open Sentinel AI")}>
         {open ? <span aria-hidden="true">×</span> : <><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6a7.5 7.5 0 1 1 17-3.5Z"/><path d="M8 11h.01M12 11h.01M16 11h.01"/></svg><span>{t("Ask AI")}</span></>}
       </button>
     </div>}
