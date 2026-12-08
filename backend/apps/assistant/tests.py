@@ -33,6 +33,8 @@ class AssistantServiceTests(SimpleTestCase):
         payload = json.loads(request.data)
         self.assertEqual(answer, "Start with the missing title.")
         self.assertEqual(request.get_header("Authorization"), "Bearer test-key")
+        self.assertEqual(request.get_header("User-agent"), "Sentinel/1.0")
+        self.assertEqual(request.get_header("Accept"), "application/json")
         self.assertEqual(payload["model"], "test-model")
         self.assertIn("missing_title", payload["messages"][1]["content"])
 

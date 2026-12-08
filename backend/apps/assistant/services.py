@@ -100,6 +100,8 @@ def complete_chat(*, messages, section, context="", language="en"):
         headers={
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": "Sentinel/1.0",
         },
         method="POST",
     )
