@@ -6,6 +6,8 @@ from django.test import SimpleTestCase
 from rest_framework.test import APIRequestFactory
 
 from apps.websites.models import Website
+from .models import UptimeCheck
+from .services import perform_uptime_check
 from .views import UptimeHistoryView
 
 
@@ -50,3 +52,41 @@ class UptimeHistoryViewTests(SimpleTestCase):
 
         get_website.assert_called_once_with(Website, pk="other-user-site", owner=self.user)
         filter_checks.assert_not_called()
+
+
+class UptimeAlertTransitionTests(SimpleTestCase):
+    def test_check_uses_last_status_to_detect_down_transition(self):
+        previous = SimpleNamespace(status=UptimeCheck.Status.UP)
+        history = MagicMock()
+        history.order_by.return_value = history
+        history.first.return_value = previous
+        new_check = SimpleNamespace(
+            status=UptimeCheck.Status.DOWN,
+            checked_at="checked-at",
+            error_category=UptimeCheck.ErrorCategory.TIMEOUT,
+            http_status=None,
+        )
+        website = SimpleNamespace(
+            verification_status=Website.VerificationStatus.VERIFIED,
+            domain="example.test",
+            owner=SimpleNamespace(),
+            save=MagicMock(),
+        )
+
+        with (
+            patch("apps.monitoring.services.UptimeCheck.objects.filter", return_value=history),
+            patch("apps.monitoring.services.safe_https_get", side_effect=TimeoutError),
+            patch("apps.monitoring.services.UptimeCheck.objects.create", return_value=new_check),
+            patch("apps.monitoring.services.notify_uptime_transition") as notify,
+        ):
+            result = perform_uptime_check(website)
+
+        self.assertIs(result, new_check)
+        notify.assert_called_once_with(
+            user=website.owner,
+            domain="example.test",
+            previous_status=UptimeCheck.Status.UP,
+            current_status=UptimeCheck.Status.DOWN,
+            error_category=UptimeCheck.ErrorCategory.TIMEOUT,
+            http_status=None,
+        )

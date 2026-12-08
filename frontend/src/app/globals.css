@@ -526,6 +526,53 @@ a { color: inherit; }
 .email-unsubscribe-card h1 { margin: 10px 0 7px; color: var(--page-ink); font-size: 23px; }
 .email-unsubscribe-card p { margin: 0 0 18px; color: var(--page-muted); font-size: 11px; line-height: 1.6; }
 :root[data-theme="dark"] .email-marketing-card, :root[data-theme="dark"] .email-unsubscribe-card { border-color: var(--page-line); color: var(--page-ink); background: var(--page-surface); }
+
+.assistant-widget { position: fixed; right: 24px; bottom: 24px; z-index: 80; display: flex; align-items: flex-end; flex-direction: column; gap: 11px; }
+.assistant-launcher { display: inline-flex; min-height: 48px; align-items: center; gap: 9px; padding: 0 17px; border: 0; border-radius: 26px; color: #fff; background: var(--accent-strong); box-shadow: 0 8px 26px #102a3530; font: inherit; font-size: 11px; font-weight: 750; cursor: pointer; }
+.assistant-launcher svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.assistant-launcher > span { font-size: 20px; line-height: 1; }
+.assistant-launcher:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.assistant-launcher:focus-visible, .assistant-close:focus-visible, .assistant-composer button:focus-visible, .assistant-starters button:focus-visible, .assistant-inline-trigger:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.assistant-panel { display: flex; width: min(390px, calc(100vw - 32px)); height: min(560px, calc(100dvh - 112px)); flex-direction: column; overflow: hidden; border: 1px solid var(--page-line); border-radius: 16px; color: var(--page-ink); background: var(--page-surface); box-shadow: 0 18px 55px #102a3530; }
+.assistant-panel-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--page-line); }
+.assistant-panel-header > div { display: grid; gap: 3px; }
+.assistant-panel-header strong { font-size: 12px; }
+.assistant-panel-header span { color: var(--page-muted); font-size: 9px; }
+.assistant-panel-actions { display: flex; align-items: center; gap: 5px; }
+.assistant-voice-toggle { padding: 6px 8px; border: 1px solid var(--page-line); border-radius: 7px; color: var(--page-muted); background: var(--page-bg); font: inherit; font-size: 8px; font-weight: 700; cursor: pointer; }
+.assistant-voice-toggle.active { border-color: var(--accent); color: var(--accent-strong); background: var(--accent-soft); }
+.assistant-close { display: grid; width: 30px; height: 30px; place-items: center; border: 0; border-radius: 50%; color: var(--page-muted); background: transparent; font-size: 20px; cursor: pointer; }
+.assistant-close:hover { color: var(--page-ink); background: var(--page-bg); }
+.assistant-messages { display: flex; flex: 1; flex-direction: column; gap: 10px; overflow-y: auto; padding: 14px; }
+.assistant-welcome > p { margin: 0 0 12px; color: var(--page-muted); font-size: 10px; line-height: 1.6; }
+.assistant-starters { display: grid; gap: 7px; }
+.assistant-starters button { padding: 9px 10px; border: 1px solid var(--page-line); border-radius: 9px; color: var(--page-ink); background: var(--page-bg); font: inherit; font-size: 9px; text-align: left; cursor: pointer; }
+.assistant-starters button:hover { border-color: var(--accent); color: var(--accent-strong); }
+.assistant-message { max-width: 92%; align-self: flex-start; padding: 9px 11px; border: 1px solid var(--page-line); border-radius: 11px; background: var(--page-bg); }
+.assistant-message.user { align-self: flex-end; border-color: transparent; color: #fff; background: var(--accent-strong); }
+.assistant-message > span { display: block; margin-bottom: 4px; opacity: .75; font-size: 8px; font-weight: 700; }
+.assistant-message p { margin: 0; font-size: 10px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.assistant-typing, .assistant-error { padding: 8px 10px; color: var(--page-muted); font-size: 9px; }
+.assistant-error { border: 1px solid #f2c6cf; border-radius: 8px; color: #9c3045; background: #fff3f5; }
+.assistant-composer { display: flex; align-items: flex-end; gap: 7px; padding: 10px 12px; border-top: 1px solid var(--page-line); }
+.assistant-composer textarea { min-height: 40px; max-height: 110px; flex: 1; resize: vertical; padding: 9px 10px; border: 1px solid var(--page-line); border-radius: 9px; color: var(--page-ink); background: var(--page-bg); font: inherit; font-size: 10px; }
+.assistant-composer textarea:focus { border-color: var(--accent); outline: 2px solid color-mix(in srgb, var(--accent) 22%, transparent); }
+.assistant-composer button { display: grid; width: 39px; height: 39px; flex: 0 0 auto; place-items: center; border: 0; border-radius: 9px; color: #fff; background: var(--accent-strong); cursor: pointer; }
+.assistant-composer button:disabled { opacity: .45; cursor: not-allowed; }
+.assistant-composer button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.assistant-composer .assistant-mic-button { border: 1px solid var(--page-line); color: var(--page-ink); background: var(--page-surface); }
+.assistant-mic-button.listening { border-color: #b43e54; color: #b43e54; background: #fff0f3; }
+.assistant-mic-button > span { font-size: 12px; }
+.assistant-disclaimer { margin: 0; padding: 0 13px 10px; color: var(--page-muted); font-size: 8px; line-height: 1.5; }
+.assistant-inline-trigger { display: inline-flex; min-height: 31px; align-items: center; margin-top: 9px; padding: 0 10px; border: 1px solid var(--page-line); border-radius: 7px; color: var(--accent-strong); background: var(--page-surface); font: inherit; font-size: 9px; font-weight: 700; cursor: pointer; }
+.assistant-inline-trigger:hover { border-color: var(--accent); background: var(--accent-soft); }
+:root[data-theme="dark"] .assistant-panel { border-color: var(--page-line); background: var(--page-surface); }
+:root[data-theme="dark"] .assistant-starters button, :root[data-theme="dark"] .assistant-composer textarea, :root[data-theme="dark"] .assistant-voice-toggle, :root[data-theme="dark"] .assistant-composer .assistant-mic-button { border-color: var(--page-line); color: var(--page-ink); background: #1c2837; }
+@media (max-width: 560px) {
+  .assistant-widget { right: 13px; bottom: 80px; }
+  .assistant-panel { width: calc(100vw - 26px); height: min(590px, calc(100dvh - 170px)); }
+  .assistant-launcher { min-height: 44px; padding: 0 14px; }
+}
 :root[data-theme="dark"] .email-marketing-tabs { border-color: var(--page-line); }
 :root[data-theme="dark"] .email-marketing-tabs button.active { border-color: var(--page-line); color: var(--accent); background: var(--page-surface); }
 :root[data-theme="dark"] .email-contact-status { color: var(--page-muted); background: #202d3d; }

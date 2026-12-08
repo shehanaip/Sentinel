@@ -3,6 +3,7 @@
 import { ReactNode, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useAppLanguage, useSession } from "@/components/session-provider";
+import { AssistantProvider } from "@/components/assistant-widget";
 
 const links = [
   { href: "/", label: "Overview", icon: "overview" },
@@ -29,7 +30,7 @@ function NavIcon({ kind }: { kind: string }) {
   return <svg className="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[kind]}</svg>;
 }
 
-export function AppFrame({ children }: { children: ReactNode }) {
+export function AppFrame({ children, assistantContext }: { children: ReactNode; assistantContext?: { section: string; summary?: string } }) {
   const pathname = usePathname();
   const { user, state } = useSession();
   const { t } = useAppLanguage();
@@ -41,7 +42,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
       return !current;
     });
   }
-  return <div className={`app-frame ${collapsed ? "sidebar-collapsed" : ""}`}>
+  return <AssistantProvider enabled={Boolean(user)} pageContext={assistantContext}><div className={`app-frame ${collapsed ? "sidebar-collapsed" : ""}`}>
     <aside className="sidebar" aria-label={t("Sentinel workspace navigation")}>
       <div className="sidebar-brand-row"><a className="brand-lockup" href="/" aria-label={t("Sentinel home")}><span className="brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none"><path d="M20 3.5 34 9v9.2c0 8.5-5.6 14.7-14 18.3C11.6 32.9 6 26.7 6 18.2V9l14-5.5Z" fill="currentColor"/><path d="m13.3 20.1 4.2 4.2 9.3-9.4" stroke="#0d2431" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/></svg></span><span className="brand-name">sentinel<span className="brand-period">.</span></span></a><button type="button" className="sidebar-toggle" onClick={toggle} aria-label={t(collapsed ? "Expand sidebar" : "Collapse sidebar")} aria-expanded={!collapsed} title={t(collapsed ? "Expand menu" : "Collapse menu")}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={collapsed ? "m9 5 7 7-7 7" : "m15 5-7 7 7 7"}/></svg></button></div>
       <div className="workspace-chip"><span className="workspace-avatar">{user?.avatar_data ? <img src={user.avatar_data} alt=""/> : user?.name.trim().charAt(0).toUpperCase() || "S"}</span><span className="workspace-copy"><strong>{user?.name || (state === "loading" ? t("Loading account") : t("Sentinel workspace"))}</strong><small>{user?.email || (state === "unavailable" ? t("Account unavailable") : t("Monitoring workspace"))}</small></span></div>
@@ -49,5 +50,5 @@ export function AppFrame({ children }: { children: ReactNode }) {
       <div className="sidebar-footer"><div className="sidebar-help-icon"><NavIcon kind="seo"/></div><strong>{t("Clear signals, in one place")}</strong><p>{t("Uptime and site health tools for websites you manage.")}</p><a href={user ? "/settings" : "/login"}><NavIcon kind="settings"/><span className="nav-label">{t(user ? "Preferences" : "Sign in")}</span></a><div className="sidebar-version">{t("Sentinel monitoring")} <span>{t("Local")}</span></div></div>
     </aside>
     <div key={pathname} className="app-frame-content">{children}</div>
-  </div>;
+  </div></AssistantProvider>;
 }

@@ -9,6 +9,7 @@ import time
 from django.utils import timezone
 
 from apps.websites.models import Website
+from apps.alerts.services import notify_new_security_findings
 from config.networking import DNSLookupError, UnsafeTarget, resolve_public_addresses, safe_https_get
 from .models import SecurityAudit
 
@@ -154,8 +155,15 @@ def _run_domain_security_audit(website, *, created_by=None):
 def run_security_audit(website, *, created_by=None, audit_type=SecurityAudit.AuditType.HEADERS):
     if website.verification_status != Website.VerificationStatus.VERIFIED:
         raise ValueError("Verify website ownership before running a security audit.")
+    previous_audit = SecurityAudit.objects.filter(
+        website=website,
+        audit_type=audit_type,
+        status=SecurityAudit.Status.COMPLETE,
+    ).order_by("-checked_at").first()
     if audit_type == SecurityAudit.AuditType.DOMAIN:
-        return _run_domain_security_audit(website, created_by=created_by)
+        audit = _run_domain_security_audit(website, created_by=created_by)
+        notify_new_security_findings(audit=audit, previous_audit=previous_audit)
+        return audit
     status, error_category, http_status, checks, score = SecurityAudit.Status.COMPLETE, "", None, [], 0
     try:
         response = safe_https_get(website.domain, max_body_bytes=0, timeout_seconds=5)
@@ -172,7 +180,7 @@ def run_security_audit(website, *, created_by=None, audit_type=SecurityAudit.Aud
         status, error_category = SecurityAudit.Status.ERROR, "tls_error"
     except (OSError, http.client.HTTPException, ConnectionError):
         status, error_category = SecurityAudit.Status.ERROR, "connection_error"
-    return SecurityAudit.objects.create(
+    audit = SecurityAudit.objects.create(
         website=website,
         created_by=created_by,
         audit_type=SecurityAudit.AuditType.HEADERS,
@@ -183,3 +191,5 @@ def run_security_audit(website, *, created_by=None, audit_type=SecurityAudit.Aud
         error_category=error_category,
         checked_at=timezone.now(),
     )
+    notify_new_security_findings(audit=audit, previous_audit=previous_audit)
+    return audit

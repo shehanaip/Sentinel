@@ -28,6 +28,8 @@ All routes below are scoped to the signed-in user.
 
 The outbound client validates public IPv4/IPv6 answers, connects to a validated address directly to avoid a second DNS resolution, does not follow redirects, and applies strict DNS/connect/read timeouts and a 1 KB body cap for uptime checks. It stores no response bodies or raw exception text. HTTP 5xx and connection/DNS/TLS errors are down; other HTTP status codes are considered reachable.
 
+When the owner's uptime email preference is enabled, Sentinel sends one email on an up-to-down transition and one recovery email on a down-to-up transition. Consecutive failed checks during the same outage do not send repeat emails. SMTP must be configured; a delivery failure is logged and does not invalidate the stored check.
+
 ## SEO foundations
 
 All SEO routes require an authenticated session and only operate on owned, verified websites.
@@ -50,6 +52,16 @@ All security audit routes require an authenticated session and operate only on w
 - `GET /api/security/audits/` returns up to 100 recent security audits for websites owned by the current user.
 
 The header audit checks HSTS, Content-Security-Policy, X-Content-Type-Options, frame protection, Referrer-Policy, and Permissions-Policy. It follows no redirects, pins requests to a validated public address, and stores only normalized findings without raw header values or response bodies. Domain checks store status and fixed remediation guidance, not raw DNS records. These configuration reviews are not penetration tests or security certification.
+
+When the owner's security email preference is enabled, a completed audit sends one email containing newly appearing missing/warning checks. Repeated audits of unchanged findings do not send duplicate emails; a finding can alert again after a later successful audit shows it resolved. SMTP must be configured; delivery failures are logged without failing the audit.
+
+## Workspace assistant
+
+- `POST /api/assistant/chat/` requires an authenticated session and CSRF token. It accepts up to ten recent user/assistant messages, the current section, an optional bounded summary of visible findings, and the preferred response language.
+- Requests are limited to 20 per hour per user. Message and context lengths are bounded; the assistant does not persist conversations.
+- The backend sends the prompt to Groq using the server-only `GROQ_API_KEY` and configurable `GROQ_MODEL`. The key must never be exposed through a frontend `VITE_` or `NEXT_PUBLIC_` variable. If no key is configured or Groq is unavailable, the endpoint returns a clear service error.
+- SEO and security screens may include the current user's visible audit summaries as context. The assistant is informational: SEO suggestions are not ranking guarantees, and security guidance is defensive and does not replace an authorized security assessment.
+- Optional voice input uses the browser's speech-recognition support, and spoken replies use browser speech synthesis when enabled. The browser may not support speech recognition; text chat remains available. Voice recognition is activated only by the user's microphone button.
 
 ## Email marketing
 
