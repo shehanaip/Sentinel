@@ -72,6 +72,30 @@ class AssistantServiceTests(SimpleTestCase):
         self.assertIn("[redacted]", captured.output[0])
         self.assertNotIn("test-key", captured.output[0])
 
+    @override_settings(GROQ_API_KEY="test-key")
+    def test_provider_http_error_logs_sanitized_non_json_body(self):
+        from urllib.error import HTTPError
+
+        error = HTTPError(
+            "https://api.groq.com",
+            403,
+            "forbidden",
+            {"Content-Type": "text/html"},
+            BytesIO(b"Request blocked for test-key; contact support"),
+        )
+        with patch("apps.assistant.services.urlopen", side_effect=error):
+            with self.assertLogs("apps.assistant.services", level="WARNING") as captured:
+                with self.assertRaises(AssistantProviderError):
+                    complete_chat(
+                        messages=[{"role": "user", "content": "Help"}],
+                        section="Overview",
+                    )
+
+        self.assertIn("content-type=text/html", captured.output[0])
+        self.assertIn("'body_format': 'non_json'", captured.output[0])
+        self.assertNotIn("test-key", captured.output[0])
+        self.assertNotIn("Request blocked for", captured.output[0])
+
 
 class AssistantChatViewTests(SimpleTestCase):
     def test_requires_authentication(self):

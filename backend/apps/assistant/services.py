@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -22,6 +23,39 @@ SYSTEM_PROMPT = (
     "passwords, API keys, or other credentials. Be clear when information is "
     "missing or uncertain."
 )
+
+
+def _provider_error_details(body, api_key):
+    try:
+        payload = json.loads(body)
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        payload = None
+
+    error = payload.get("error") if isinstance(payload, dict) else None
+    fields = ("type", "code", "message")
+    if isinstance(error, dict):
+        error_details = error
+    elif isinstance(error, str):
+        error_details = {"message": error}
+    elif isinstance(payload, dict):
+        error_details = payload
+    else:
+        return {"body_format": "non_json", "body_bytes": len(body)}
+
+    details = {
+        field: error_details[field]
+        for field in fields
+        if isinstance(error_details.get(field), str)
+    }
+    if details:
+        return {field: _sanitize_provider_detail(value, api_key) for field, value in details.items()}
+    return {"body_format": "json", "body_bytes": len(body)}
+
+
+def _sanitize_provider_detail(value, api_key):
+    value = value.replace(api_key, "[redacted]")
+    value = re.sub(r"(?i)\bgsk_[A-Za-z0-9_-]+", "[redacted]", value)
+    return re.sub(r"\s+", " ", value).strip()[:300]
 
 
 class AssistantUnavailable(Exception):
@@ -67,19 +101,18 @@ def complete_chat(*, messages, section, context="", language="en"):
             body = response.read(MAX_PROVIDER_RESPONSE_BYTES + 1)
     except HTTPError as exc:
         try:
-            provider_body = json.loads(exc.read(4096))
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-            provider_body = None
-
-        provider_error = provider_body.get("error") if isinstance(provider_body, dict) else None
-        details = {}
-        if isinstance(provider_error, dict):
-            for field in ("type", "code", "message"):
-                value = provider_error.get(field)
-                if isinstance(value, str):
-                    details[field] = value.replace(api_key, "[redacted]").replace("\r", " ").replace("\n", " ")[:300]
-
-        logger.warning("Groq assistant returned HTTP %s (provider error: %s).", exc.code, details or "details unavailable")
+            provider_body = exc.read(4096)
+            details = _provider_error_details(provider_body, api_key)
+        except OSError:
+            provider_body = b""
+            details = {}
+        content_type = exc.headers.get("Content-Type", "unknown") if exc.headers else "unknown"
+        logger.warning(
+            "Groq assistant returned HTTP %s (content-type=%s, provider error: %s).",
+            exc.code,
+            _sanitize_provider_detail(content_type, api_key),
+            details or {"body_read_failed": not provider_body},
+        )
         raise AssistantProviderError("The AI provider could not complete the request.") from None
     except (URLError, TimeoutError, OSError) as exc:
         logger.warning("Groq assistant request failed (%s).", type(exc).__name__)
