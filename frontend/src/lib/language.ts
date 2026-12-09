@@ -588,6 +588,8 @@ const bangla: Record<string, string> = {
   "Speaking...": "বলছি...",
   "Voice mode is active": "ভয়েস মোড চালু আছে",
   "Voice mode isn't supported in this browser. You can still chat by text.": "এই ব্রাউজারে ভয়েস মোড সমর্থিত নয়। আপনি টেক্সটে চ্যাট করতে পারেন।",
+  "Voice interruption isn't supported in this browser. Use one-shot voice input or text chat instead.": "এই ব্রাউজারে কথা বলে উত্তর থামানোর সুবিধা নেই। একবারের ভয়েস ইনপুট বা টেক্সট চ্যাট ব্যবহার করুন।",
+  "Couldn't enable voice interruption. Check microphone access and try again.": "কথা বলে উত্তর থামানো চালু করা যায়নি। মাইক্রোফোনের অনুমতি পরীক্ষা করে আবার চেষ্টা করুন।",
   "Speak your question": "আপনার প্রশ্ন বলুন",
   "Stop listening": "শোনা বন্ধ করুন",
   "Voice input isn't supported in this browser. You can still type.": "এই ব্রাউজারে ভয়েস ইনপুট সমর্থিত নয়। আপনি টাইপ করতে পারেন।",

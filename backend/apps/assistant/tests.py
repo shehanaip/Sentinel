@@ -6,7 +6,11 @@ from unittest.mock import patch
 from django.test import SimpleTestCase, override_settings
 from rest_framework.test import APIRequestFactory, force_authenticate
 
-from .services import AssistantProviderError, AssistantUnavailable, complete_chat
+from .services import (
+    AssistantProviderError,
+    AssistantUnavailable,
+    complete_chat,
+)
 from .views import AssistantChatView
 
 
@@ -19,7 +23,11 @@ class AssistantServiceTests(SimpleTestCase):
     @override_settings(GROQ_API_KEY="test-key", GROQ_MODEL="test-model")
     def test_sends_bounded_context_and_returns_provider_reply(self):
         response_body = json.dumps({
-            "choices": [{"message": {"content": "Start with the missing title."}}],
+            "choices": [{
+                "message": {
+                    "content": "### Start\n\n---\n\n- **First step**: use step-by-step checks and `DNS`.",
+                },
+            }],
         }).encode()
         response = BytesIO(response_body)
         with patch("apps.assistant.services.urlopen", return_value=response) as urlopen:
@@ -31,12 +39,13 @@ class AssistantServiceTests(SimpleTestCase):
 
         request = urlopen.call_args.args[0]
         payload = json.loads(request.data)
-        self.assertEqual(answer, "Start with the missing title.")
+        self.assertEqual(answer, "Start\n\nFirst step: use step-by-step checks and DNS.")
         self.assertEqual(request.get_header("Authorization"), "Bearer test-key")
         self.assertEqual(request.get_header("User-agent"), "Sentinel/1.0")
         self.assertEqual(request.get_header("Accept"), "application/json")
         self.assertEqual(payload["model"], "test-model")
         self.assertIn("missing_title", payload["messages"][1]["content"])
+        self.assertIn("avoid Markdown heading hashes", payload["messages"][0]["content"])
 
     @override_settings(GROQ_API_KEY="test-key")
     def test_provider_http_error_does_not_expose_provider_body(self):

@@ -77,15 +77,26 @@ export function AssistantProvider({
   const voiceModeRef = useRef(false);
   const busyRef = useRef(false);
   const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const voiceStreamRef = useRef<MediaStream | null>(null);
+  const voiceAudioContextRef = useRef<AudioContext | null>(null);
+  const voiceSourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
+  const voiceAnalyserRef = useRef<AnalyserNode | null>(null);
+  const voiceInterruptionFrameRef = useRef<number | null>(null);
 
   useEffect(() => () => {
     voiceModeRef.current = false;
     if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
+    if (voiceInterruptionFrameRef.current !== null) cancelAnimationFrame(voiceInterruptionFrameRef.current);
     const recognition = recognitionRef.current;
     if (recognition) {
       recognition.onresult = null;
       if (recognition.abort) recognition.abort();
       else recognition.stop();
+    }
+    voiceSourceRef.current?.disconnect();
+    voiceStreamRef.current?.getTracks().forEach((track) => track.stop());
+    if (voiceAudioContextRef.current && voiceAudioContextRef.current.state !== "closed") {
+      void voiceAudioContextRef.current.close();
     }
     if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
   }, []);
@@ -104,6 +115,42 @@ export function AssistantProvider({
       if ("speechSynthesis" in window && window.speechSynthesis.speaking) return;
       startListening();
     }, delay);
+  }
+
+  function stopVoiceInterruptionMonitor() {
+    if (voiceInterruptionFrameRef.current !== null) {
+      cancelAnimationFrame(voiceInterruptionFrameRef.current);
+      voiceInterruptionFrameRef.current = null;
+    }
+  }
+
+  function monitorForVoiceInterruption() {
+    const analyser = voiceAnalyserRef.current;
+    if (!analyser || !voiceModeRef.current) return;
+    stopVoiceInterruptionMonitor();
+
+    const samples = new Float32Array(analyser.fftSize);
+    let activeFrames = 0;
+    const checkMicrophoneLevel = () => {
+      if (!voiceModeRef.current || !window.speechSynthesis.speaking) {
+        stopVoiceInterruptionMonitor();
+        return;
+      }
+
+      analyser.getFloatTimeDomainData(samples);
+      const energy = Math.sqrt(samples.reduce((sum, sample) => sum + sample * sample, 0) / samples.length);
+      activeFrames = energy > 0.03 ? activeFrames + 1 : 0;
+      if (activeFrames >= 3) {
+        stopVoiceInterruptionMonitor();
+        window.speechSynthesis.cancel();
+        setSpeaking(false);
+        startListening();
+        return;
+      }
+      voiceInterruptionFrameRef.current = requestAnimationFrame(checkMicrophoneLevel);
+    };
+
+    voiceInterruptionFrameRef.current = requestAnimationFrame(checkMicrophoneLevel);
   }
 
   async function sendContent(value: string) {
@@ -142,12 +189,17 @@ export function AssistantProvider({
         window.speechSynthesis.cancel();
         const utterance = new SpeechSynthesisUtterance(payload.reply);
         utterance.lang = language === "bn" ? "bn-BD" : "en-US";
-        utterance.onstart = () => setSpeaking(true);
+        utterance.onstart = () => {
+          setSpeaking(true);
+          if (voiceModeRef.current) monitorForVoiceInterruption();
+        };
         utterance.onend = () => {
+          stopVoiceInterruptionMonitor();
           setSpeaking(false);
           if (voiceModeRef.current) scheduleVoiceListening();
         };
         utterance.onerror = () => {
+          stopVoiceInterruptionMonitor();
           setSpeaking(false);
           if (voiceModeRef.current) scheduleVoiceListening();
         };
@@ -191,6 +243,7 @@ export function AssistantProvider({
         .trim();
       if (transcript) {
         setListening(false);
+        if (recognitionRef.current === recognition) recognitionRef.current = null;
         recognition.stop();
         void sendContent(transcript);
       }
@@ -232,7 +285,7 @@ export function AssistantProvider({
     }
   }
 
-  function startVoiceMode() {
+  async function startVoiceMode() {
     setError("");
     const browserWindow = window as SpeechWindow;
     const SpeechRecognition = browserWindow.SpeechRecognition || browserWindow.webkitSpeechRecognition;
@@ -240,13 +293,47 @@ export function AssistantProvider({
       setError(t("Voice mode isn't supported in this browser. You can still chat by text."));
       return;
     }
+    if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext) {
+      setError(t("Voice interruption isn't supported in this browser. Use one-shot voice input or text chat instead."));
+      return;
+    }
 
+    stopListening();
     window.speechSynthesis.cancel();
     setSpeaking(false);
     voiceModeRef.current = true;
     setVoiceMode(true);
     setOpen(true);
-    startListening();
+    try {
+      const audioContext = new AudioContext();
+      voiceAudioContextRef.current = audioContext;
+      await audioContext.resume();
+      if (!voiceModeRef.current) return;
+
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
+      if (!voiceModeRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+
+      voiceStreamRef.current = stream;
+      const source = audioContext.createMediaStreamSource(stream);
+      const analyser = audioContext.createAnalyser();
+      analyser.fftSize = 1024;
+      source.connect(analyser);
+      voiceSourceRef.current = source;
+      voiceAnalyserRef.current = analyser;
+      startListening();
+    } catch (voiceError) {
+      stopVoiceMode();
+      const permissionDenied = voiceError instanceof DOMException
+        && (voiceError.name === "NotAllowedError" || voiceError.name === "PermissionDeniedError");
+      setError(t(permissionDenied
+        ? "Microphone access was denied. Allow microphone access or type your question."
+        : "Couldn't enable voice interruption. Check microphone access and try again."));
+    }
   }
 
   function stopVoiceMode() {
@@ -256,7 +343,16 @@ export function AssistantProvider({
       clearTimeout(restartTimerRef.current);
       restartTimerRef.current = null;
     }
+    stopVoiceInterruptionMonitor();
     stopListening();
+    voiceSourceRef.current?.disconnect();
+    voiceSourceRef.current = null;
+    voiceAnalyserRef.current = null;
+    voiceStreamRef.current?.getTracks().forEach((track) => track.stop());
+    voiceStreamRef.current = null;
+    const audioContext = voiceAudioContextRef.current;
+    voiceAudioContextRef.current = null;
+    if (audioContext && audioContext.state !== "closed") void audioContext.close();
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
     setSpeaking(false);
   }
@@ -304,7 +400,10 @@ export function AssistantProvider({
                 return !enabled;
               });
             }} aria-pressed={voiceReplies}>{t(voiceReplies ? "Voice replies on" : "Voice replies off")}</button>}
-            <button type="button" className={`assistant-voice-mode-toggle ${voiceMode ? "active" : ""}`} onClick={voiceMode ? stopVoiceMode : startVoiceMode} aria-pressed={voiceMode} disabled={busy && !voiceMode}>
+            <button type="button" className={`assistant-voice-mode-toggle ${voiceMode ? "active" : ""}`} onClick={() => {
+              if (voiceMode) stopVoiceMode();
+              else void startVoiceMode();
+            }} aria-pressed={voiceMode} disabled={busy && !voiceMode}>
               {t(voiceMode ? "Stop voice mode" : "Start voice mode")}
             </button>
           </div>

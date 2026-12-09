@@ -61,7 +61,8 @@ When the owner's security email preference is enabled, a completed audit sends o
 - Requests are limited to 20 per hour per user. Message and context lengths are bounded; the assistant does not persist conversations.
 - The backend sends the prompt to Groq using the server-only `GROQ_API_KEY` and configurable `GROQ_MODEL` (defaults to `openai/gpt-oss-20b`). The key must never be exposed through a frontend `VITE_` or `NEXT_PUBLIC_` variable. If no key is configured or Groq is unavailable, the endpoint returns a clear service error.
 - SEO and security screens may include the current user's visible audit summaries as context. The assistant is informational: SEO suggestions are not ranking guarantees, and security guidance is defensive and does not replace an authorized security assessment.
-- Optional voice input uses the browser's speech-recognition support, and spoken replies use browser speech synthesis. One-shot input starts from the microphone button; hands-free voice mode listens for one turn, speaks the reply, and resumes listening until stopped. Both require browser support and microphone permission; speech may be processed by the browser's provider. Text chat remains available.
+- Optional voice input uses the browser's speech-recognition support, and spoken replies use browser speech synthesis. One-shot input starts from the microphone button; hands-free voice mode listens for one turn, speaks the reply, and resumes listening until stopped. While speaking, it monitors microphone audio with echo cancellation enabled; detected user speech interrupts playback and starts recognition. Browser support and microphone permission are required, and speech may be processed by the browser's provider. Text chat remains available.
+- The backend asks for concise, lightly formatted replies and removes common Markdown decoration (headings, rules, emphasis, code fences, and list dashes) before returning assistant text.
 
 ## Email marketing
 
